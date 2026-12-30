@@ -137,10 +137,15 @@ patterns = ["{root}/{object}/{date}/{image_type}/{filter}/*", "{root}/{object}/{
 [keep]                            # nur bei Dubletten innerhalb des Archivs
 prefer_not = ["*TMP*", "*Backup*", "*Kopie*", "*copy*"]
 
-[weak_frames]
+[sessions]
+log_dirs = []                     # zusätzliche Log-Ordner für `logs import` (nur lesend)
+rejected_dirs = ["rejected", "aussortiert", "bad", "schlecht", "verworfen", "discarded", "trash"]
+
+[weak_frames]                     # jeweils im Vergleich zum Mittel der Nacht
 hfr_factor = 1.3                  # HFR > 1,3 × Nachtmittel
+stars_factor = 0.7                # weniger als 0,7 × Sterne im Mittel
+min_stars = 0                     # feste Untergrenze, 0 = aus
 max_rms_arcsec = 1.5
-min_stars = 800
 
 [previews]
 dss_fallback = true               # sendet nur Objektkoordinaten an CDS hips2fits
@@ -288,27 +293,45 @@ Drei Ebenen, damit eine Nacht mehrere Sessions und ein Log mehrere Sessions enth
 - Liegt dasselbe Log in mehreren Nachtordnern oder als Kopie, wird es über den Hash nur einmal ausgewertet.
 - Ereignisse außerhalb jeder Session (etwa Kalibrierung vor dem ersten Light) gehören zur nächstfolgenden Session derselben Nacht.
 - Das Protokoll gibt es je Nacht mit allen Sessions und je einzelner Session.
+- **Späte Flats:** Flats nach `night_starts_at` (12 Uhr) mit gleichem Filter und gleicher Kamera wie die Lights der Vornacht gehören zur Vornacht. Sie werden als `late_flats` zur Prüfung vorgelegt.
+- **Versuchsnächte:** Nächte, in denen nur Plate-Solve, Zentrieren oder Einnorden lief, aber kein Light gespeichert wurde, erscheinen als Versuch.
 - **Standort:** Er kommt aus SITELAT/SITELONG, abgeglichen mit `sites` innerhalb von `radius_km`. Ohne Treffer bleibt er leer (`unknown_site`).
 - **Kalibrierabgleich:** passende Flats und Darks zu den Lights der Nacht (Setup, Filter, Gain/ISO, Belichtung, Temperatur ±2 °C, Binning).
 - **Berechnete Werte** (mit `astropy`, falls ein Standort bekannt ist): astronomische Dämmerung, Mondbeleuchtung und Objekthöhe über die Nacht.
 
 ### 10.2 NINA- und PHD2-Daten
 
-Erkannt werden Dateien im Nachtordner neben den Lights, eine Ebene darüber oder darunter:
+Logs werden überall in den gescannten Quellen erkannt, dazu in den Ordnern aus `[sessions] log_dirs` (`logs import`). Ausgewertet wird nach Zeit, nicht nach Ablageort. Dasselbe Log wird über den Hash nur einmal gespeichert; von mehreren Ständen eines wachsenden Logs gilt der längste.
 
 | Parser | Datei | Übernommen |
 |---|---|---|
 | `nina_meta` | `ImageMetaData.{csv,json}`, `AcquisitionDetails.{csv,json}` (Session-Metadata-Plugin) | je Frame: Dateiname, HFR, Sterne, ADU-Median, Guiding-RMS; je Session: Teleskop, Kamera, Filterliste |
-| `nina_log` | `*.log` aus dem NINA-Log-Ordner, sofern neben den Lights abgelegt | Sequenzstart und -ende, Autofokus, Meridian-Flip, Plate-Solve, Filterwechsel, Pausen und Bedingungen, Warnungen und Fehler |
-| `nina_af` | AutoFocus-`*.json` | Zeit, Anlass, Position, HFR, Temperatur, Kurvenpunkte |
+| `nina_log` | `*.log` aus dem NINA-Log-Ordner | jedes gespeicherte Bild (Zeit, Typ, Filter, Belichtung, Dateiname, HFR, Sterne), Sequenzstart und -ende, Autofokus mit Kurvenpunkten, Meridian-Flip, Plate-Solve, Filterwechsel, Warnungen und Fehler |
+| `nina_af` | AutoFocus-`*.json` | reserviert, in 0.1 nicht umgesetzt: Autofokus kommt aus dem NINA-Log |
 | `phd2` | `PHD2_GuideLog_*.txt` | Kalibrierung, RMS RA/Dec je Frame-Zeitfenster, Dithers, „Star lost“, Guide-Kamera und Belichtung |
 
-- **Whitelist:** Aus Logs werden nur festgelegte Felder übernommen. Pfade, Benutzernamen, Rechnernamen und Koordinaten werden verworfen.
+- **Whitelist:** Aus Logs werden nur festgelegte Felder übernommen. Pfade, Benutzernamen, Rechnernamen und Koordinaten werden verworfen. Einzige Ausnahme: Dateiname eines gespeicherten Bildes und höchstens vier Ordner unterhalb des Bildordners, ohne Laufwerk und ohne Benutzerordner. Sie werden für die Vollständigkeitsprüfung gebraucht.
 - **Übersetzbar:** Ereignisse werden als `code` + `params` gespeichert und sind damit übersetzbar; der Originaltext wird nicht gespeichert.
 - **Zeitzone:** NINA- und PHD2-Logs stehen in Ortszeit des Aufnahmerechners. Umgerechnet wird über die Zeitzone des Standorts. Fehlt sie, bleibt die Zeit lokal und wird markiert.
 - **Zuordnung:** Frames erhalten Metriken über den Dateinamen. PHD2-Werte werden über das Zeitfenster des Frames zugeordnet.
 - **Schwache Frames** nach `[weak_frames]`.
-- **Bestätigter Filterwechsel:** Belegt das NINA-Log einen Filterwechsel, wird `filter_mismatch` mit dem Hinweis „vom Log bestätigt“ versehen.
+- Einen „vom Log bestätigten“ Filter gibt es nicht: Das NINA-Log nennt denselben Filter, den NINA in den Header geschrieben hat, und kann den Ordner daher nicht bestätigen.
+
+### 10.4 Vollständigkeit
+
+Das NINA-Log ist die Soll-Liste: Jedes dort gespeicherte Light und Flat wird mit den Dateien in der Datenbank verglichen, zuerst über Zeit und Belichtung (±5 s), dann über den Dateinamen.
+
+| Status | Bedeutung | Anzeige |
+|---|---|---|
+| `ok` | liegt im Archiv | grün |
+| `renamed` | im Archiv, aber unter anderem Namen | grün |
+| `outside` | nur außerhalb des Archivs, wird per `plan archive` einsortiert | gelb |
+| `rejected` | liegt in einem Ordner aus `rejected_dirs` | grau |
+| `accepted` | per `session accept-missing` als bewusst gelöscht bestätigt | grau |
+| `probably_rejected` | fehlt, laut Log aber schwach (`[weak_frames]`) | grau, keine Warnung |
+| `missing` | fehlt, laut Log gute Qualität | rot, zur Prüfung |
+
+`session accept-missing NIGHT` bestätigt alle fehlenden Lights einer Nacht, `--frame N` ein einzelnes, `--undo` nimmt es zurück. Die Entscheidung bleibt bei jedem Reindex erhalten.
 
 ### 10.3 Protokoll
 
@@ -417,7 +440,9 @@ scan SRC [--rehash | --rehash-older 12m] [--restart] [--out DIR]
 import FILE…              reindex
 report storage | duplicates [--by folder] | conflicts [--code X] | objects | calibration
 project list | show | confirm | merge | split | rule add | status
-session list | show NIGHT | export NIGHT --format html|md | note NIGHT "…"
+logs import [DIR…]
+session list | show NIGHT | note NIGHT "…" | accept-missing NIGHT [--frame N] [--undo]
+session export NIGHT [--format html|md] [--out FILE] [--force]
 equipment list | unmatched | add | match | export | import
 catalog --out FILE
 plan dedupe | archive | fix-headers     apply PLAN [--execute]     undo PLAN     quarantine purge PLAN
