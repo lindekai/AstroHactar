@@ -15,7 +15,7 @@ def _english():
 @pytest.fixture
 def cli():
     def run(*args):
-        return CliRunner().invoke(build_app(), [str(a) for a in args])
+        return CliRunner().invoke(build_app(), [str(a) for a in args], env={"COLUMNS": "200"})
 
     return run
 
