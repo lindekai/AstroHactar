@@ -26,6 +26,7 @@ err_timezone = "unknown time zone '{value}' (example: Europe/Berlin)"
 err_time = "{key} must look like 12:00, not '{value}'"
 err_image_type = "[image_types] {name}: allowed are {types}"
 err_pattern = "path pattern '{pattern}': allowed placeholders are {names}"
+err_weak_frames = "[weak_frames]: all values must be numbers."
 
 [scan]
 help = "Scan a source (read only) and write a .ahscan file."

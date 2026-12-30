@@ -26,6 +26,7 @@ err_timezone = "unbekannte Zeitzone „{value}“ (Beispiel: Europe/Berlin)"
 err_time = "{key} muss wie 12:00 aussehen, nicht „{value}“"
 err_image_type = "[image_types] {name}: erlaubt sind {types}"
 err_pattern = "Pfadmuster „{pattern}“: erlaubte Platzhalter sind {names}"
+err_weak_frames = "[weak_frames]: Alle Werte müssen Zahlen sein."
 
 [scan]
 help = "Eine Quelle scannen (nur lesend) und eine .ahscan-Datei schreiben."

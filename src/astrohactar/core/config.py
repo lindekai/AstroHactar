@@ -34,6 +34,7 @@ DEFAULT_PATTERNS = (
     "{root}/{date}/{image_type}/*",
 )
 DEFAULT_PREFER_NOT = ("*TMP*", "*Backup*", "*Kopie*", "*copy*")
+DEFAULT_REJECTED_DIRS = ("rejected", "aussortiert", "bad", "schlecht", "verworfen", "discarded", "trash")
 _PLACEHOLDER = re.compile(r"\{(\w+)\}")
 _HHMM = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 
@@ -74,6 +75,16 @@ class Workspace:
 class Camera:
     match: str  # part of the camera model, compared without case
     timezone: str  # the zone the camera clock runs on
+
+
+@dataclass(frozen=True)
+class WeakFrames:
+    """When a light counts as weak, compared with the mean of its night."""
+
+    hfr_factor: float = 1.3
+    stars_factor: float = 0.7
+    min_stars: int = 0  # fixed minimum, 0 = off
+    max_rms_arcsec: float = 1.5
 
 
 def _default_db() -> Path:
@@ -125,6 +136,9 @@ class Config:
     image_type_terms: dict[str, tuple[str, ...]] = field(default_factory=dict)
     path_patterns: tuple[str, ...] = DEFAULT_PATTERNS
     keep_prefer_not: tuple[str, ...] = DEFAULT_PREFER_NOT
+    log_dirs: tuple[Path, ...] = ()
+    rejected_dirs: tuple[str, ...] = DEFAULT_REJECTED_DIRS
+    weak: WeakFrames = field(default_factory=WeakFrames)
     raw: dict = field(default_factory=dict)
 
     def find_source(self, name: str) -> Source | None:
@@ -243,6 +257,16 @@ def parse_config(data: dict, path: Path | None = None) -> Config:
     cfg.exclude = DEFAULT_EXCLUDE + tuple(str(x) for x in scan.get("exclude", []))
     if "out" in scan:
         cfg.scan_out = _path(scan["out"], base)
+    sessions = data.get("sessions", {})
+    cfg.log_dirs = tuple(_path(p, base) for p in sessions.get("log_dirs", []))
+    if "rejected_dirs" in sessions:
+        cfg.rejected_dirs = _strings(sessions["rejected_dirs"])
+    weak = data.get("weak_frames", {})
+    try:
+        cfg.weak = WeakFrames(float(weak.get("hfr_factor", 1.3)), float(weak.get("stars_factor", 0.7)),
+                              int(weak.get("min_stars", 0)), float(weak.get("max_rms_arcsec", 1.5)))
+    except (TypeError, ValueError):
+        raise ConfigError("config.err_weak_frames") from None
     _parse_derive(cfg, data)
     return cfg
 
