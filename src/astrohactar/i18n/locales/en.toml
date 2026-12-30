@@ -22,6 +22,10 @@ err_duplicate_source = "the source name '{name}' is used twice"
 err_bad_kind = "source '{name}': kind must be nas, local or external, not '{kind}'"
 err_archive_source = "[archive] source '{name}' is not listed under [[sources]]"
 err_missing_key = "key '{key}' is missing in {section}"
+err_timezone = "unknown time zone '{value}' (example: Europe/Berlin)"
+err_time = "{key} must look like 12:00, not '{value}'"
+err_image_type = "[image_types] {name}: allowed are {types}"
+err_pattern = "path pattern '{pattern}': allowed placeholders are {names}"
 
 [scan]
 help = "Scan a source (read only) and write a .ahscan file."

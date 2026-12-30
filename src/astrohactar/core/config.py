@@ -3,16 +3,20 @@
 from __future__ import annotations
 
 import os
+import re
 import tomllib
 from dataclasses import dataclass, field
 from importlib import resources
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from platformdirs import user_config_path, user_data_path
 
 from astrohactar.core.paths import clean_rel
 
 KINDS = ("nas", "local", "external")
+IMAGE_TYPES = ("light", "dark", "flat", "bias", "darkflat")
+PLACEHOLDERS = ("root", "object", "date", "image_type", "filter")
 DEFAULT_EXCLUDE = (
     "@eaDir",
     "#recycle",
@@ -23,6 +27,15 @@ DEFAULT_EXCLUDE = (
     "desktop.ini",
     ".astrohactar-quarantine",
 )
+DEFAULT_PATTERNS = (
+    "{root}/{object}/{date}/{image_type}/{filter}/*",
+    "{root}/{object}/{date}/{image_type}/*",
+    "{root}/{date}/{image_type}/{filter}/*",
+    "{root}/{date}/{image_type}/*",
+)
+DEFAULT_PREFER_NOT = ("*TMP*", "*Backup*", "*Kopie*", "*copy*")
+_PLACEHOLDER = re.compile(r"\{(\w+)\}")
+_HHMM = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 
 
 class ConfigError(Exception):
@@ -57,8 +70,40 @@ class Workspace:
     stale_after_days: int = 90
 
 
+@dataclass(frozen=True)
+class Camera:
+    match: str  # part of the camera model, compared without case
+    timezone: str  # the zone the camera clock runs on
+
+
 def _default_db() -> Path:
     return user_data_path("astrohactar", appauthor=False) / "archive.sqlite"
+
+
+def load_zone(name: str) -> ZoneInfo:
+    try:
+        return ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError):
+        raise ConfigError("config.err_timezone", value=name) from None
+
+
+def system_zone() -> ZoneInfo | None:
+    """The system time zone with its daylight saving rules, if it can be determined."""
+    candidates = []
+    if os.environ.get("TZ"):
+        candidates.append(os.environ["TZ"].lstrip(":"))
+    try:
+        link = os.readlink("/etc/localtime")
+    except OSError:
+        link = ""
+    if "zoneinfo/" in link:
+        candidates.append(link.split("zoneinfo/", 1)[1])
+    for name in candidates:
+        try:
+            return ZoneInfo(name)
+        except (ZoneInfoNotFoundError, ValueError):
+            continue
+    return None
 
 
 @dataclass
@@ -68,11 +113,18 @@ class Config:
     database: Path = field(default_factory=_default_db)
     night_starts_at: str = "12:00"
     session_gap_minutes: int = 90
+    timezone: str = "auto"
     sources: list[Source] = field(default_factory=list)
     archive: Archive | None = None
     workspaces: list[Workspace] = field(default_factory=list)
     exclude: tuple[str, ...] = DEFAULT_EXCLUDE
     scan_out: Path | None = None
+    cameras: list[Camera] = field(default_factory=list)
+    filters: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    object_aliases: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    image_type_terms: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    path_patterns: tuple[str, ...] = DEFAULT_PATTERNS
+    keep_prefer_not: tuple[str, ...] = DEFAULT_PREFER_NOT
     raw: dict = field(default_factory=dict)
 
     def find_source(self, name: str) -> Source | None:
@@ -81,6 +133,10 @@ class Config:
     @property
     def scan_dir(self) -> Path:
         return self.scan_out or self.database.parent / "scans"
+
+    def zone(self) -> ZoneInfo | None:
+        """Time zone of the observing site; None if 'auto' cannot be resolved."""
+        return system_zone() if self.timezone == "auto" else load_zone(self.timezone)
 
 
 def default_config_path() -> Path:
@@ -105,6 +161,37 @@ def _req(table: dict, key: str, section: str) -> object:
     return table[key]
 
 
+def _strings(value: object) -> tuple[str, ...]:
+    if isinstance(value, str):
+        return (value,)
+    return tuple(str(v) for v in value)  # type: ignore[union-attr]
+
+
+def _parse_derive(cfg: Config, data: dict) -> None:
+    if cfg.timezone != "auto":
+        load_zone(cfg.timezone)
+    if not _HHMM.fullmatch(cfg.night_starts_at):
+        raise ConfigError("config.err_time", key="night_starts_at", value=cfg.night_starts_at)
+    for entry in data.get("cameras", []):
+        camera = Camera(str(_req(entry, "match", "[[cameras]]")), str(_req(entry, "timezone", "[[cameras]]")))
+        load_zone(camera.timezone)
+        cfg.cameras.append(camera)
+    cfg.filters = {str(k): _strings(v) for k, v in data.get("filters", {}).items()}
+    cfg.object_aliases = {str(k): _strings(v) for k, v in data.get("objects", {}).get("aliases", {}).items()}
+    for name, words in data.get("image_types", {}).items():
+        if name not in IMAGE_TYPES:
+            raise ConfigError("config.err_image_type", name=name, types=", ".join(IMAGE_TYPES))
+        cfg.image_type_terms[name] = _strings(words)
+    patterns = data.get("path_rules", {}).get("patterns")
+    if patterns:
+        for pattern in patterns:
+            if set(_PLACEHOLDER.findall(pattern)) - set(PLACEHOLDERS):
+                raise ConfigError("config.err_pattern", pattern=pattern, names=", ".join(PLACEHOLDERS))
+        cfg.path_patterns = tuple(str(p) for p in patterns)
+    if "prefer_not" in data.get("keep", {}):
+        cfg.keep_prefer_not = _strings(data["keep"]["prefer_not"])
+
+
 def parse_config(data: dict, path: Path | None = None) -> Config:
     base = path.parent.resolve() if path else Path.cwd()
     general = data.get("general", {})
@@ -114,6 +201,7 @@ def parse_config(data: dict, path: Path | None = None) -> Config:
         cfg.database = _path(general["database"], base)
     cfg.night_starts_at = str(general.get("night_starts_at", "12:00"))
     cfg.session_gap_minutes = int(general.get("session_gap_minutes", 90))
+    cfg.timezone = str(general.get("timezone", "auto"))
 
     names: set[str] = set()
     for entry in data.get("sources", []):
@@ -155,6 +243,7 @@ def parse_config(data: dict, path: Path | None = None) -> Config:
     cfg.exclude = DEFAULT_EXCLUDE + tuple(str(x) for x in scan.get("exclude", []))
     if "out" in scan:
         cfg.scan_out = _path(scan["out"], base)
+    _parse_derive(cfg, data)
     return cfg
 
 

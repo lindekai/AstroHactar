@@ -4,6 +4,7 @@
 [general]
 language = "auto"                 # auto | en | de
 database = "~/AstroHactar/archive.sqlite"   # always on a local disk, never on a network share
+timezone = "auto"                 # time zone of your observing site, e.g. "Europe/Berlin"; auto = system setting
 night_starts_at = "12:00"         # before 12:00 local time counts as the previous night
 session_gap_minutes = 90          # without a N.I.N.A. log: a longer gap starts a new session
 
@@ -34,3 +35,33 @@ max_scan_age_days = 30            # reclaiming space needs an archive scan at mo
 [scan]
 exclude = []                      # added to the built-in list (@eaDir, #recycle, #snapshot, .DS_Store, ...)
 # out = "~/AstroHactar/scans"     # where scan files are written; default: next to the database
+
+# Camera clocks: RAW files only know the local time of the camera.
+[[cameras]]
+match = "Canon EOS 600D"          # part of the camera model in the EXIF data
+timezone = "Europe/Berlin"        # the camera clock runs on this zone, with daylight saving time
+
+# Your own filter names. Each entry adds synonyms to the built-in list.
+[filters]
+# "UV-IR" = ["UVIR", "UV/IR"]
+
+# Your own object names, in addition to the built-in list.
+[objects.aliases]
+# "B33" = ["Horsehead Nebula", "Pferdekopfnebel"]
+
+# Folder words for image types, in addition to the built-in German and English words.
+[image_types]
+# dark = ["Dunkel"]
+
+# How folder names are read, tried from top to bottom. {root} = any leading folders.
+[path_rules]
+patterns = [
+  "{root}/{object}/{date}/{image_type}/{filter}/*",
+  "{root}/{object}/{date}/{image_type}/*",
+  "{root}/{date}/{image_type}/{filter}/*",
+  "{root}/{date}/{image_type}/*",
+]
+
+# If a file lies twice inside the archive: which copy should NOT be kept.
+[keep]
+prefer_not = ["*TMP*", "*Backup*", "*Kopie*", "*copy*"]
