@@ -1,0 +1,34 @@
+# Words AstroHactar recognises in folder names and headers.
+# Comparison ignores case, spaces and the characters - _ / .
+# Extend them in the configuration ([image_types], [filters], [objects.aliases]).
+
+[image_types]
+light = ["lights", "light frame", "hellbild", "hellbilder"]
+dark = ["darks", "dark frame", "dunkelbild", "dunkelbilder", "dunkel"]
+flat = ["flats", "flat field", "flat frame", "flatfield", "flatfields"]
+bias = ["biases", "bias frame", "offset frame", "offset frames"]
+darkflat = ["darkflats", "dark flat", "flat dark", "flatdarks", "flat darks", "darkflat frame"]
+
+[filters]
+L = ["Lum", "Luminance", "Luminanz"]
+R = ["Red", "Rot"]
+G = ["Green", "Grün"]
+B = ["Blue", "Blau"]
+Ha = ["H-alpha", "Halpha", "H-a", "Hα"]
+OIII = ["O3", "O-III"]
+SII = ["S2", "S-II"]
+"UV-IR" = ["UV-IR-Cut", "IR-Cut", "UV/IR Cut"]
+"L-eXtreme" = []
+"L-eNhance" = []
+"L-Pro" = []
+"L-Ultimate" = []
+CLS = []
+Duo = ["Duo-Band", "Dual-Band", "Dualband"]
+
+[folders]
+# Folder names that never are an object name.
+containers = ["N.I.N.A", "NINA", "Astro", "Astrofotos", "Astrofotografie", "Astrophotography", "Archiv",
+              "Archive", "Backup", "Daten", "Data", "Images", "Bilder", "Projects", "Projekte"]
+# Folders with intermediate files that can be recreated (stage = intermediate).
+intermediate = ["calibrated", "registered", "debayered", "aligned", "cosmetized", "approved",
+                "_WBPP", "WBPP", "fastintegration", "kalibriert", "registriert"]
