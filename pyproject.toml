@@ -1,0 +1,58 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "astrohactar"
+dynamic = ["version"]
+description = "Catalog your astrophotography archive across NAS and drives: find redundant copies, reclaim space, keep session logs."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+authors = [{ name = "Kai Linde" }]
+keywords = ["astrophotography", "fits", "nina", "phd2", "deduplication", "synology"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Science/Research",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering :: Astronomy",
+]
+dependencies = [
+  "astropy>=6.0",
+  "numpy>=1.26",
+  "exifread>=3.0",
+  "Pillow>=10.0",
+  "typer>=0.12",
+  "rich>=13.7",
+  "platformdirs>=4.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.5", "jsonschema>=4.20"]
+
+[project.urls]
+Homepage = "https://github.com/lindekai/AstroHactar"
+
+[project.scripts]
+astrohactar = "astrohactar.cli.main:run"
+
+[tool.hatch.version]
+path = "src/astrohactar/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/astrohactar"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["B008", "UP017"]
