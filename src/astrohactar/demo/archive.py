@@ -24,6 +24,7 @@ DEMO_CONFIG = """\
 [general]
 language = "auto"
 database = "demo.sqlite"
+timezone = "Europe/Berlin"
 
 [[sources]]
 name = "SYN-01"
@@ -35,10 +36,18 @@ name = "WD-ELEM-3"
 kind = "external"
 path = "WD-ELEM-3"
 
+[[workspaces]]
+name = "MBP-PixInsight"
+path = "MBP-PixInsight"
+
 [archive]
 source = "SYN-01"
 roots = ["N.I.N.A", "CanonAstroFotos_vor_2025", "CalibrationMasterFits_IMX571"]
 inbox = "N.I.N.A/_Eingang"
+
+[[cameras]]
+match = "Canon EOS 600D"
+timezone = "Europe/Berlin"
 
 [scan]
 out = "scans"
@@ -116,6 +125,10 @@ def make_demo_archive(root: Path) -> DemoManifest:
     shutil.copytree(nina / "M 97", nina / "NewSetUp-TMP" / "M 97")
     _fits(syn / "CalibrationMasterFits_IMX571" / "Master-DARK_60x_G100_180s_-10Grad.fit",
           imagetyp="DARK", start=jan21, index=0)
+    for i in range(1, 3):
+        _fits(m97 / "DARK" / f"DARK_180s_{i:04d}.fit", imagetyp="DARK", start=jan21 + timedelta(hours=12), index=i)
+    _fits(nina / "M 97" / "registered" / "M97_0001_r.fit", imagetyp="LIGHT", start=jan21, index=101,
+          obj="M 97", filt="UV-IR")
 
     b33 = nina / unicodedata.normalize("NFD", "Pferdekopfnebel – Übung") / "2026-03-10" / "LIGHT" / "L-eXtreme"
     for i in range(1, 3):
@@ -135,6 +148,7 @@ def make_demo_archive(root: Path) -> DemoManifest:
     canon = syn / "CanonAstroFotos_vor_2025" / "2019" / "M42"
     for i in range(1, 4):
         _canon(canon / f"IMG_{i:04d}.CR2", f"2019:02:03 21:{10 + i:02d}:00", 40 * i)
+    _canon(syn / "CanonAstroFotos_vor_2025" / "2019" / "Herbst" / "IMG_0004.CR2", "2019:10:27 02:30:00", 200)
     (syn / "PostProduction").mkdir(parents=True)
     Image.new("RGB", (8, 8), (1, 2, 3)).save(syn / "PostProduction" / "M97_final.tif", format="TIFF")
     for rel, content in (("@eaDir/M97_0001.fit/SYNOFILE_THUMB_M.jpg", b"thumb"), ("#recycle/old.fit", b"old")):
@@ -154,9 +168,15 @@ def make_demo_archive(root: Path) -> DemoManifest:
         _fits(wd / "Archiv" / "Arp 104" / "2025-04-26" / "LIGHT" / "UV-IR" / f"Arp104_{i:04d}.fit",
               imagetyp="LIGHT", start=datetime(2025, 4, 26, 20, 30, tzinfo=UTC), index=i, obj="Arp 104", filt="UV-IR")
 
+    ws = root / "MBP-PixInsight"
+    (ws / "M 97").mkdir(parents=True)
+    shutil.copy2(m97 / "LIGHT" / "UV-IR" / "M97_0004.fit", ws / "M 97" / "M97_0004.fit")
+    (ws / "M 97" / "M97_integration.xisf").write_bytes(
+        build_xisf([("OBJECT", "'M 97'", "")], {"Instrument:Camera:Name": "ZWO ASI2600MC Pro"}, data=b"\1" * 128)
+    )
     config = root / "astrohactar-demo.toml"
     config.write_text(DEMO_CONFIG, encoding="utf-8")
-    manifest = DemoManifest(root, config, {"SYN-01": syn, "WD-ELEM-3": wd})
+    manifest = DemoManifest(root, config, {"SYN-01": syn, "WD-ELEM-3": wd, "MBP-PixInsight": ws})
     for name, src in manifest.sources.items():
         manifest.files[name] = sum(
             1 for p in src.rglob("*") if p.is_file() and not SKIP_PARTS & set(p.relative_to(src).parts)

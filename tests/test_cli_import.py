@@ -13,4 +13,4 @@ def test_scan_import_and_sources_list(cli, tmp_path):
     assert "already imported" in result.output
     result = cli("--lang", "de", "--config", m.config_path, "sources", "list")
     assert result.exit_code == 0, result.output
-    assert "SYN-01" in result.output and "Archiv" in result.output and "32" in result.output
+    assert "SYN-01" in result.output and "Archiv" in result.output and "36" in result.output

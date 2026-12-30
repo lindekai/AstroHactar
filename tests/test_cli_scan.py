@@ -5,12 +5,12 @@ def test_scan_command_on_demo(cli, tmp_path):
     m = make_demo_archive(tmp_path / "d")
     result = cli("--config", m.config_path, "scan", "SYN-01")
     assert result.exit_code == 0, result.output
-    assert "Scan finished: 32 files, 1 unreadable" in result.output
+    assert "Scan finished: 36 files, 1 unreadable" in result.output
     assert "astrohactar import SYN-01_" in result.output
     assert len(list((m.root / "scans").glob("SYN-01_*.ahscan"))) == 1
     result = cli("--lang", "de", "--config", m.config_path, "scan", "SYN-01")
     assert result.exit_code == 0, result.output
-    assert "Schnell-Scan" in result.output and "Scan beendet: 32 Dateien" in result.output
+    assert "Schnell-Scan" in result.output and "Scan beendet: 36 Dateien" in result.output
 
 
 def test_scan_unknown_source(cli, tmp_path):
