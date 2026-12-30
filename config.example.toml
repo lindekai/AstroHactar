@@ -1,0 +1,36 @@
+# AstroHactar configuration – copy to config.toml and adapt.
+# Check it with: astrohactar config check
+
+[general]
+language = "auto"                 # auto | en | de
+database = "~/AstroHactar/archive.sqlite"   # always on a local disk, never on a network share
+night_starts_at = "12:00"         # before 12:00 local time counts as the previous night
+session_gap_minutes = 90          # without a N.I.N.A. log: a longer gap starts a new session
+
+# One entry per drive. The name should also be written on the drive's label.
+[[sources]]
+name = "NAS-01"
+kind = "nas"                      # nas | local | external
+path = "/volume1/Astro"           # in Docker: the mount point, e.g. "/data/src"
+
+[[sources]]
+name = "USB-01"
+kind = "external"
+path = "/Volumes/USB-01"          # Windows: "E:\\"
+
+# The source of truth: every original lives here exactly once and is never removed.
+[archive]
+source = "NAS-01"
+roots = ["N.I.N.A"]               # folders of the source that form the archive; empty = whole source
+inbox = "N.I.N.A/_Inbox"          # new captures land here and are filed in by plan
+max_scan_age_days = 30            # reclaiming space needs an archive scan at most this old
+
+# Deliberate working copies (e.g. PixInsight). Never counted as reclaimable.
+# [[workspaces]]
+# name = "LAPTOP-WORK"
+# path = "~/Astro/PixInsight"
+# stale_after_days = 90
+
+[scan]
+exclude = []                      # added to the built-in list (@eaDir, #recycle, #snapshot, .DS_Store, ...)
+# out = "~/AstroHactar/scans"     # where scan files are written; default: next to the database

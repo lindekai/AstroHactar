@@ -2,14 +2,21 @@
 
 from __future__ import annotations
 
+import importlib
 import os
 import sys
+from pathlib import Path
 
 import typer
 
 from astrohactar import __version__
+from astrohactar.cli.context import State
 from astrohactar.core import i18n
+from astrohactar.core.config import ConfigError, default_config_path, load_config
 from astrohactar.core.i18n import t
+
+# Every module has register(app). Later tasks extend this tuple.
+COMMANDS = ("cmd_config",)
 
 
 def _print_version(value: bool) -> None:
@@ -24,6 +31,8 @@ def build_app() -> typer.Typer:
 
     @app.callback()
     def main(
+        ctx: typer.Context,
+        config: Path | None = typer.Option(None, "--config", help=t("cli.config_help")),
         lang: str | None = typer.Option(None, "--lang", help=t("cli.lang_help")),
         version: bool = typer.Option(
             False, "--version", is_eager=True, callback=_print_version, help=t("cli.version_help")
@@ -31,11 +40,14 @@ def build_app() -> typer.Typer:
     ) -> None:
         if lang:
             i18n.set_language(lang)
+        ctx.obj = State(config_path=config or default_config_path())
 
     @app.command("version", help=t("cli.version_help"))
     def version_cmd() -> None:
         typer.echo(t("app.version", version=__version__))
 
+    for name in COMMANDS:
+        importlib.import_module(f"astrohactar.cli.{name}").register(app)
     return app
 
 
@@ -49,6 +61,14 @@ def _preparse(argv: list[str], name: str) -> str | None:
 
 
 def run() -> None:
+    """Language order: --lang, ASTROHACTAR_LANG, [general] language, system setting."""
     argv = sys.argv[1:]
-    i18n.set_language(_preparse(argv, "--lang") or os.environ.get("ASTROHACTAR_LANG"))
+    lang = _preparse(argv, "--lang") or os.environ.get("ASTROHACTAR_LANG")
+    if not lang:
+        cfg = _preparse(argv, "--config")
+        try:
+            lang = load_config(Path(cfg) if cfg else default_config_path()).language
+        except ConfigError:
+            lang = None
+    i18n.set_language(lang)
     build_app()(args=argv, prog_name="astrohactar")
