@@ -17,6 +17,7 @@ from astrohactar.core.paths import fs_path, os_path
 from astrohactar.core.timeutil import ns_to_iso, parse_utc, utc_iso, utcnow
 from astrohactar.scanner import ahscan
 from astrohactar.scanner.kinds import kind_for
+from astrohactar.scanner.logs import log_parser_for, parse_log
 from astrohactar.scanner.parsers.exif import exiftool_available
 from astrohactar.scanner.reader import read_file
 from astrohactar.scanner.walk import WalkEntry, walk_files
@@ -65,6 +66,7 @@ class _Previous:
     hashed_utc: str | None
     line: str
     errors: list[str] = field(default_factory=list)
+    logs: list[str] = field(default_factory=list)
 
 
 def safe_name(name: str) -> str:
@@ -95,6 +97,8 @@ def load_previous(out_dir: Path, name: str) -> tuple[str, dict[str, _Previous]] 
                     )
                 elif kind == "error" and record["path"] in files:
                     files[record["path"]].errors.append(line)
+                elif kind == "log" and record["path"] in files:
+                    files[record["path"]].logs.append(line)
                 elif kind == "footer":
                     complete = True
         except (ahscan.AhscanError, KeyError):
@@ -108,6 +112,10 @@ def _device() -> str:
     if os.environ.get("ASTROHACTAR_DEVICE"):
         return os.environ["ASTROHACTAR_DEVICE"]
     return "container" if Path("/.dockerenv").exists() else platform.system().lower()
+
+
+def _message(err: Exception) -> str:
+    return str(err) or type(err).__name__
 
 
 def _volume(root: Path) -> tuple[int | None, int | None]:
@@ -140,6 +148,8 @@ def _scan_entry(entry: WalkEntry, root: Path, writer: ahscan.Writer, result: Sca
         for line in prev.errors:
             writer.write_raw(line)
             result.errors += 1
+        for line in prev.logs:
+            writer.write_raw(line)
         return
     kind = kind_for(entry.rel)
     read = read_file(os_path(root, entry.rel), kind, use_exiftool)
@@ -158,6 +168,16 @@ def _scan_entry(entry: WalkEntry, root: Path, writer: ahscan.Writer, result: Sca
     if read.error:
         writer.write({"type": "error", "path": entry.rel, "stage": read.error[0], "message": read.error[1]})
         result.errors += 1
+    parser = log_parser_for(entry.rel) if kind == "other" else None
+    if parser:
+        try:
+            records = parse_log(os_path(root, entry.rel), parser)
+        except Exception as err:  # a damaged log must not stop the scan
+            writer.write({"type": "error", "path": entry.rel, "stage": "log", "message": _message(err)})
+            result.errors += 1
+        else:
+            if records is not None:
+                writer.write({"type": "log", "path": entry.rel, "parser": parser, "records": records})
 
 
 def scan_source(name: str, kind: str, root: Path, out_dir: Path, options: ScanOptions = ScanOptions(),
@@ -177,9 +197,10 @@ def scan_source(name: str, kind: str, root: Path, out_dir: Path, options: ScanOp
         for record, line in ahscan.read_raw(partial, tolerate_truncation=True):
             if record["type"] == "header":
                 header = record
-            elif header and record["type"] in ("file", "error"):
+            elif header and record["type"] in ("file", "error", "log"):
                 done.append(line)
-                done_paths.add(record["path"])
+                if record["type"] != "log":
+                    done_paths.add(record["path"])
                 done_files += record["type"] == "file"
                 done_errors += record["type"] == "error"
         if header is None:

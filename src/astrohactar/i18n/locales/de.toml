@@ -223,3 +223,12 @@ without_flats = "Lights ohne Flats derselben Nacht"
 lights_line = "{object} · {night} · {filter}: {n} Lights"
 hint = "„Kein Treffer“ heißt prüfen, nicht löschen. Vielleicht liegen die Lights auf einer Platte, die noch nicht gescannt ist."
 none = "Keine Kalibrierdateien gefunden."
+
+[logs]
+help = "N.I.N.A.- und PHD2-Logs aus Ordnern auf diesem Rechner einlesen."
+import_help = "Log-Ordner einlesen (nur lesend). Ohne DIR: [sessions] log_dirs."
+dirs_help = "Ordner mit Log-Dateien."
+no_dirs = "Keine Log-Ordner angegeben und keine in [sessions] log_dirs."
+missing_dir = "Ordner nicht gefunden: {path}"
+read_error = "{name} nicht lesbar: {error}"
+imported = "{found} Log-Dateien gelesen, {new} neu."

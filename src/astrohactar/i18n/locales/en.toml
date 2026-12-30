@@ -223,3 +223,12 @@ without_flats = "Lights without flats of the same night"
 lights_line = "{object} · {night} · {filter}: {n} lights"
 hint = "'No match' means check, not delete. The lights may lie on a drive that has not been scanned yet."
 none = "No calibration files found."
+
+[logs]
+help = "Read N.I.N.A. and PHD2 logs from folders on this computer."
+import_help = "Read the log folders (only reads them). Without DIR: [sessions] log_dirs."
+dirs_help = "Folders with log files."
+no_dirs = "No log folders given and none in [sessions] log_dirs."
+missing_dir = "Folder not found: {path}"
+read_error = "Could not read {name}: {error}"
+imported = "{found} log files read, {new} new."

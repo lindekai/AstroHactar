@@ -12,6 +12,7 @@ from astrohactar.core.config import Config
 from astrohactar.core.paths import is_under, rel_key
 from astrohactar.core.timeutil import utc_iso, utcnow
 from astrohactar.scanner import ahscan
+from astrohactar.store.logs import store_log
 
 
 @dataclass
@@ -24,6 +25,7 @@ class ImportResult:
     changed: int = 0
     gone: int = 0
     errors: int = 0
+    logs: int = 0
     message: str = ""
 
 
@@ -66,7 +68,7 @@ def import_scan(conn: sqlite3.Connection, path: Path, config: Config) -> ImportR
             _import(conn, header, records, config, res)
     except _Incomplete:
         res.status = "incomplete"
-        res.files = res.new = res.changed = res.gone = res.errors = 0
+        res.files = res.new = res.changed = res.gone = res.errors = res.logs = 0
     return res
 
 
@@ -94,12 +96,19 @@ def _import(conn: sqlite3.Connection, header: dict, records: Iterator[dict], con
         for row in conn.execute("SELECT id, rel_path_key, sha256, size FROM files WHERE source_id=?", (sid,))
     }
     seen: dict[str, str] = {}
+    shas: dict[str, str | None] = {}
     footer = None
     try:
         for record in records:
             kind = record["type"]
             if kind == "file":
+                shas[record["path"]] = record.get("sha256")
                 _file(conn, sid, scan_id, record, existing, seen, role, root_keys, res)
+            elif kind == "log":
+                sha = shas.get(record["path"])
+                if sha and isinstance(record.get("records"), list):
+                    name = record["path"].rsplit("/", 1)[-1]
+                    res.logs += store_log(conn, sha, record["parser"], name, record["records"], "scan")
             elif kind == "error":
                 conn.execute(
                     "INSERT INTO scan_errors(scan_id, rel_path, stage, message) VALUES (?, ?, ?, ?)",

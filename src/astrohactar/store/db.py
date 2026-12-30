@@ -103,7 +103,66 @@ CREATE TABLE file_class (
 );
 """
 
-MIGRATIONS = [SCHEMA_V1, SCHEMA_V2]
+SCHEMA_V3 = """
+CREATE TABLE log_files (
+    id INTEGER PRIMARY KEY,
+    sha256 TEXT NOT NULL UNIQUE,
+    parser TEXT NOT NULL,
+    name TEXT NOT NULL,
+    origin TEXT NOT NULL,
+    records TEXT NOT NULL,
+    imported_utc TEXT NOT NULL
+);
+CREATE TABLE accepted_missing (
+    night TEXT NOT NULL,
+    name TEXT NOT NULL DEFAULT '',
+    decided_utc TEXT NOT NULL,
+    PRIMARY KEY (night, name)
+);
+CREATE TABLE session_notes (
+    night TEXT PRIMARY KEY,
+    text TEXT NOT NULL,
+    updated_utc TEXT NOT NULL
+);
+CREATE TABLE nights (
+    night TEXT PRIMARY KEY, kind TEXT NOT NULL, sessions INTEGER NOT NULL, lights INTEGER NOT NULL,
+    exposure_s REAL NOT NULL, flats INTEGER NOT NULL, logs INTEGER NOT NULL, expected INTEGER NOT NULL,
+    ok INTEGER NOT NULL, renamed INTEGER NOT NULL, outside INTEGER NOT NULL, rejected INTEGER NOT NULL,
+    accepted INTEGER NOT NULL, probably_rejected INTEGER NOT NULL, missing INTEGER NOT NULL, extra INTEGER NOT NULL,
+    guide_frames INTEGER NOT NULL, guide_lost INTEGER NOT NULL, guide_rms_ra REAL, guide_rms_dec REAL
+);
+CREATE TABLE sessions (
+    id INTEGER PRIMARY KEY, night TEXT NOT NULL, start_local TEXT NOT NULL, end_local TEXT NOT NULL,
+    start_utc TEXT, end_utc TEXT, origin TEXT NOT NULL, camera TEXT, lights INTEGER NOT NULL,
+    exposure_s REAL NOT NULL, flats INTEGER NOT NULL, extra INTEGER NOT NULL, late_flats INTEGER NOT NULL
+);
+CREATE INDEX sessions_night ON sessions(night);
+CREATE TABLE session_targets (
+    session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE, object TEXT, filter TEXT,
+    lights INTEGER NOT NULL, exposure_s REAL NOT NULL, first_local TEXT, last_local TEXT
+);
+CREATE TABLE session_events (
+    id INTEGER PRIMARY KEY, night TEXT NOT NULL, session_id INTEGER REFERENCES sessions(id) ON DELETE CASCADE,
+    t_local TEXT NOT NULL, source TEXT NOT NULL, code TEXT NOT NULL, params TEXT
+);
+CREATE INDEX session_events_night ON session_events(night);
+CREATE TABLE autofocus_runs (
+    id INTEGER PRIMARY KEY, night TEXT NOT NULL, session_id INTEGER REFERENCES sessions(id) ON DELETE CASCADE,
+    t_local TEXT NOT NULL, t_end TEXT, start_pos INTEGER, end_pos INTEGER, ok INTEGER, reason TEXT, temp REAL,
+    points TEXT
+);
+CREATE TABLE frame_metrics (
+    id INTEGER PRIMARY KEY, night TEXT NOT NULL, session_id INTEGER REFERENCES sessions(id) ON DELETE CASCADE,
+    seq INTEGER NOT NULL, t_local TEXT NOT NULL, image_type TEXT NOT NULL, exposure REAL, filter TEXT,
+    object TEXT, name TEXT NOT NULL, dir TEXT, file_id INTEGER REFERENCES files(id) ON DELETE SET NULL,
+    status TEXT NOT NULL, weak TEXT, hfr REAL, stars INTEGER, rms REAL, rms_ra REAL, rms_dec REAL,
+    guide_lost INTEGER, adu REAL, ecc REAL, focus INTEGER, foc_temp REAL, amb_temp REAL, dew_point REAL,
+    humidity REAL, cloud REAL
+);
+CREATE INDEX frame_metrics_night ON frame_metrics(night);
+"""
+
+MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3]
 
 
 def schema_version(conn: sqlite3.Connection) -> int:
