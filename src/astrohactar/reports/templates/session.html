@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="__LANG__">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+:root{--bg:#0b1020;--card:#121a30;--line:#24304f;--ink:#e6ebf5;--muted:#8d99b6;--amber:#ffb547;--green:#3fb950;
+--red:#ff6b6b;--violet:#a78bfa;--blue:#58a6ff;--teal:#2dd4bf;--yellow:#e3b341;--grey:#5b6784}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:clip}
+main{max-width:1200px;margin:0 auto;padding:28px 16px 60px}
+h1{font-size:34px;line-height:1.1;margin:0 0 6px;color:var(--amber)}
+h2{font-size:18px;margin:30px 0 10px}
+.sub{color:var(--muted)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kpi b{display:block;font-size:24px;line-height:1.2}
+.kpi span{color:var(--muted);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--muted);font-weight:600}
+.n{text-align:right}
+.strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(9px,1fr));gap:2px;margin:10px 0}
+.strip i{height:14px;border-radius:2px;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--muted);font-size:13px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+svg{width:100%;display:block}
+svg text{fill:var(--muted);font-size:11px}
+details summary{cursor:pointer;color:var(--muted);margin:10px 0}
+.note{white-space:pre-wrap}
+footer{color:var(--muted);font-size:12px;margin-top:34px}
+@media print{body{background:#fff;color:#000}.card,.kpi{background:#fff;border-color:#bbb}h1{color:#000}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+{
+const D = /*DATA*/null;
+const T = /*TEXT*/null;
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const tx = k => esc(T[k] ?? k);
+const num = (v, d = 0) => v == null ? "–" : Number(v).toLocaleString(D.lang, {minimumFractionDigits: d, maximumFractionDigits: d});
+const hm = s => s ? s.slice(11, 16) : "–";
+const hours = s => { const m = Math.round((s || 0) / 60); return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} m`; };
+const ms = s => new Date(s).getTime();
+const COLOR = {ok: "var(--green)", renamed: "var(--green)", outside: "var(--yellow)", rejected: "var(--grey)",
+               accepted: "var(--grey)", probably_rejected: "var(--grey)", missing: "var(--red)"};
+const n = D.night;
+const lights = D.frames.filter(f => f.image_type === "light");
+const found = lights.filter(f => f.status === "ok" || f.status === "renamed").length;
+const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+const status = f => tx("session.status_" + f.status) + (f.weak.length ? " (" + f.weak.map(w => tx("session.weak_" + w)).join(", ") + ")" : "");
+const table = (head, rows, right = []) => `<div class="card"><table><thead><tr>${head.map((h, i) =>
+  `<th class="${right.includes(i) ? "n" : ""}">${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r =>
+  `<tr>${r.map((c, i) => `<td class="${right.includes(i) ? "n" : ""}">${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+
+const kpis = [
+  [num(n.lights), tx("session.col_lights")],
+  [hours(n.exposure_s), tx("export.integration")],
+  [lights.length ? `${found}/${lights.length}` : "–", tx("session.col_complete")],
+  [num(mean(lights.map(f => f.hfr).filter(v => v != null)), 2), "HFR"],
+  [n.guide_rms == null ? "–" : num(n.guide_rms, 2) + "″", tx("export.guiding_rms")],
+  [num(D.autofocus.length), tx("export.autofocus")],
+];
+
+let html = `<h1>${esc(D.head.title)}</h1><div class="sub">${esc(D.head.subtitle)}</div>
+<div class="kpis">${kpis.map(([v, l]) => `<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join("")}</div>`;
+
+if (lights.length) {
+  html += `<h2>${tx("export.chart")}</h2><div class="card"><svg id="chart" role="img" aria-label="${tx("export.chart")}"></svg>
+  <div class="legend"><span><i style="background:var(--violet)"></i>${tx("export.autofocus_title")}</span>
+  <span><i style="background:var(--red)"></i>${tx("export.event_flip_start")}</span></div></div>`;
+}
+if (D.sessions.length) {
+  html += `<h2>${tx("export.sessions")}</h2>` + table(
+    ["#", tx("session.col_time"), tx("session.col_origin"), tx("session.col_lights"), tx("session.col_exposure"), tx("session.col_flats"), tx("session.col_targets")],
+    D.sessions.map(s => [s.number, `${hm(s.start)}–${hm(s.end)}`, tx("session.origin_" + s.origin), num(s.lights), hours(s.exposure_s), num(s.flats),
+      esc(s.targets.map(x => `${x.object ?? "?"} ${x.filter ?? "–"} (${x.lights})`).join(", ")) + (s.late_flats ? " · " + tx("session.late_flats") : "")]),
+    [0, 3, 4, 5]);
+}
+if (lights.length && D.frames.some(f => f.status !== "ok")) {
+  const order = ["ok", "renamed", "outside", "rejected", "accepted", "probably_rejected", "missing"];
+  const missing = D.frames.filter(f => f.status !== "ok" && f.status !== "renamed");
+  html += `<h2>${tx("export.completeness")}</h2><div class="card">
+  <div>${esc((T["session.complete_line"] || "").replace("{found}", num(found)).replace("{total}", num(lights.length)))}</div>
+  <div class="strip">${lights.map(f => `<i title="#${f.seq} ${hm(f.t)} · ${status(f)}" style="background:${COLOR[f.status]}"></i>`).join("")}</div>
+  <div class="legend">${order.filter(s => lights.some(f => f.status === s)).map(s => `<span><i style="background:${COLOR[s]}"></i>${tx("session.status_" + s)}</span>`).join("")}</div></div>`;
+  if (missing.length) {
+    html += `<h2>${tx("export.not_in_archive")}</h2>` + table(
+      ["#", tx("session.col_time"), tx("export.col_name"), "HFR", tx("export.stars"), "RMS", tx("export.col_status"), tx("export.col_path")],
+      missing.map(f => [f.seq, hm(f.t), esc(f.name), num(f.hfr, 2), num(f.stars), f.rms == null ? "–" : num(f.rms, 2) + "″",
+        `<span style="color:${COLOR[f.status]}">● ${status(f)}</span>`, esc(f.path ?? "")]), [0, 3, 4, 5]);
+  }
+}
+if (D.frames.length) {
+  html += `<details><summary>${tx("export.all_frames")} (${D.frames.length})</summary>` + table(
+    ["#", tx("session.col_time"), tx("export.col_type"), tx("export.col_name"), "HFR", tx("export.stars"), "RMS", "ADU", tx("export.col_temp"), tx("export.col_status")],
+    D.frames.map(f => [f.seq, hm(f.t), esc(f.image_type), esc(f.name), num(f.hfr, 2), num(f.stars), num(f.rms, 2), num(f.adu), num(f.foc_temp, 1), status(f)]),
+    [0, 4, 5, 6, 7, 8]) + "</details>";
+}
+if (D.autofocus.length) {
+  html += `<h2>${tx("export.autofocus_title")}</h2>` + table(
+    [tx("session.col_time"), tx("export.col_position"), tx("export.col_temp"), tx("export.col_points"), tx("export.col_result")],
+    D.autofocus.map(a => [hm(a.t), `${a.start_pos ?? "–"} → ${a.end_pos ?? "–"}`, a.temp == null ? "–" : num(a.temp, 1) + " °C", a.points.length,
+      (a.ok ? tx("export.af_ok") : tx("export.af_failed")) + (a.reason ? ` (${tx("export.reason_" + a.reason)})` : "")]), [3]);
+}
+if (D.events.length) {
+  const counts = {};
+  D.events.forEach(e => { counts[e.code] = (counts[e.code] || 0) + 1; });
+  html += `<h2>${tx("export.events")}</h2>` + table([tx("export.col_type"), tx("export.col_count")],
+    Object.entries(counts).sort().map(([c, k]) => [tx("export.event_" + c), num(k)]), [1]);
+}
+if (D.note) html += `<h2>${tx("session.note")}</h2><div class="card note">${esc(D.note)}</div>`;
+html += `<footer>${esc(D.head.footer)}</footer>`;
+document.getElementById("app").innerHTML = html;
+
+function draw() {
+  const svg = document.getElementById("chart");
+  if (!svg) return;
+  const W = svg.clientWidth || 900, lane = 64, gap = 16, top = 8, L = 78, R = 10;
+  const lanes = [["hfr", "HFR", "var(--amber)", 2], ["stars", T["export.stars"], "var(--blue)", 0], ["rms", T["export.guiding_rms"], "var(--teal)", 2]];
+  const H = top + lanes.length * (lane + gap) + 18;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("height", H);
+  const t0 = Math.min(...lights.map(f => ms(f.t))), t1 = Math.max(...lights.map(f => ms(f.t) + (f.exposure || 0) * 1000));
+  const x = v => L + (v - t0) / Math.max(1, t1 - t0) * (W - L - R);
+  let out = "";
+  lanes.forEach(([key, label, color, dec], i) => {
+    const y0 = top + i * (lane + gap), vals = lights.filter(f => f[key] != null);
+    out += `<text x="0" y="${y0 + 12}">${esc(label)}</text><line x1="${L}" x2="${W - R}" y1="${y0 + lane}" y2="${y0 + lane}" stroke="var(--line)"/>`;
+    if (!vals.length) return;
+    const lo = Math.min(...vals.map(f => f[key])), hi = Math.max(...vals.map(f => f[key])), span = hi - lo || 1;
+    const y = v => y0 + lane - 4 - (v - lo) / span * (lane - 10);
+    out += `<text x="0" y="${y0 + lane - 2}">${num(lo, dec)}–${num(hi, dec)}</text>`;
+    out += `<path fill="none" stroke="${color}" stroke-width="1.6" d="${vals.map((f, j) => `${j ? "L" : "M"}${x(ms(f.t)).toFixed(1)},${y(f[key]).toFixed(1)}`).join("")}"/>`;
+    vals.filter(f => f.status !== "ok" && f.status !== "renamed").forEach(f => {
+      out += `<circle cx="${x(ms(f.t)).toFixed(1)}" cy="${y(f[key]).toFixed(1)}" r="3" fill="${COLOR[f.status]}"/>`;
+    });
+  });
+  const mark = (t, color) => { const v = x(ms(t)); if (v >= L && v <= W - R) out += `<line x1="${v}" x2="${v}" y1="${top}" y2="${H - 18}" stroke="${color}" stroke-dasharray="3 3"/>`; };
+  D.autofocus.forEach(a => mark(a.t, "var(--violet)"));
+  D.events.filter(e => e.code === "flip_start").forEach(e => mark(e.t, "var(--red)"));
+  const step = (t1 - t0) > 6 * 3.6e6 ? 2 * 3.6e6 : 3.6e6;
+  for (let h = Math.ceil(t0 / step) * step; h <= t1; h += step) {
+    out += `<text x="${(x(h) - 14).toFixed(1)}" y="${H - 4}">${new Date(h).toTimeString().slice(0, 5)}</text>`;
+  }
+  svg.innerHTML = out;
+}
+const chartObserver = new ResizeObserver(draw);
+if (document.getElementById("chart")) chartObserver.observe(document.getElementById("chart"));
+draw();
+}
+</script>
+</body>
+</html>

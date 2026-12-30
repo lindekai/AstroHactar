@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from pathlib import Path
 
 import typer
 from rich.markup import escape
@@ -13,6 +14,7 @@ from astrohactar.core import i18n
 from astrohactar.core.i18n import t
 from astrohactar.core.timeutil import utc_iso, utcnow
 from astrohactar.reports.common import to_json
+from astrohactar.reports.session_export import to_html, to_markdown
 from astrohactar.reports.sessions import FrameRow, NightDetail, NightRow, night_detail, night_rows
 from astrohactar.store.reindex import reindex
 
@@ -202,3 +204,17 @@ def register(app: typer.Typer) -> None:
             else:
                 conn.execute("DELETE FROM session_notes WHERE night = ?", (night,))
         console.print("[green]✔[/green] " + t("session.note_saved", night=i18n.day(night)))
+
+    @session_app.command("export", help=t("session.export_help"))
+    def export(ctx: typer.Context, night: str = typer.Argument(..., help=t("session.night_help")),
+               fmt: str = typer.Option("html", "--format", help=t("session.format_help")),
+               out: Path | None = typer.Option(None, "--out", help=t("session.out_help")),
+               force: bool = typer.Option(False, "--force", help=t("session.force_help"))) -> None:
+        if fmt not in ("html", "md"):
+            fail(t("report.bad_choice", value=fmt, allowed="html, md"))
+        detail = _detail(ctx.obj, night)
+        target = out or Path(f"session-{night}.{fmt}")
+        if target.exists() and not force:
+            fail(t("session.export_exists", path=str(target)))
+        target.write_text(to_html(detail) if fmt == "html" else to_markdown(detail), encoding="utf-8")
+        console.print("[green]✔[/green] " + t("session.exported", path=escape(str(target))))
