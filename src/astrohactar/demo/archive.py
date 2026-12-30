@@ -13,6 +13,7 @@ import numpy as np
 from astropy.io import fits
 from PIL import Image, TiffImagePlugin
 
+from astrohactar.demo.logs import DemoExposure, image_metadata_csv, nina_log_text, phd2_log_text
 from astrohactar.scanner.parsers.xisf import build_xisf
 
 UTC = timezone.utc
@@ -44,6 +45,9 @@ path = "MBP-PixInsight"
 source = "SYN-01"
 roots = ["N.I.N.A", "CanonAstroFotos_vor_2025", "CalibrationMasterFits_IMX571"]
 inbox = "N.I.N.A/_Eingang"
+
+[sessions]
+log_dirs = ["logs"]
 
 [[cameras]]
 match = "Canon EOS 600D"
@@ -102,6 +106,25 @@ def _canon(path: Path, when: str, shade: int) -> None:
     ifd[306] = when
     path.parent.mkdir(parents=True, exist_ok=True)
     Image.new("RGB", (8, 8), (shade, 40, 90)).save(path, format="TIFF", tiffinfo=ifd)
+
+
+def _logs(folder: Path) -> None:
+    """Logs of the night 2026-01-21 (M 97): 8 lights saved, two of them later deleted (#7 weak, #8 good)."""
+    local = datetime(2026, 1, 21, 20, 30)  # DATE-LOC of the demo lights: UTC + 1 h
+    lights = [DemoExposure(local + timedelta(seconds=i * 185), f"M97_{i:04d}.fit", "M 97/2026-01-21/LIGHT/UV-IR",
+                           filter="L-eXtreme" if i <= 3 else "UV/IR", hfr=4.2 if i == 7 else 2.5,
+                           stars=700 if i == 7 else 1000) for i in range(1, 9)]
+    flat_start = datetime(2026, 1, 22, 7, 30)
+    flats = [DemoExposure(flat_start + timedelta(seconds=i * 6.8), f"FLAT_UV-IR_{i:04d}.fit",
+                          "M 97/2026-01-21/FLAT/UV-IR", "FLAT", 1.8) for i in range(1, 3)]
+    folder.mkdir(parents=True)
+    (folder / "20260121-195000-3.1.2.9001.4242-202601.log").write_text(
+        nina_log_text(lights + flats, af_at=datetime(2026, 1, 21, 20, 20), flip_at=datetime(2026, 1, 21, 20, 42),
+                      end=datetime(2026, 1, 22, 7, 40)), encoding="utf-8")
+    (folder / "PHD2_GuideLog_2026-01-21_201500.txt").write_text(
+        phd2_log_text(datetime(2026, 1, 21, 20, 25), datetime(2026, 1, 21, 21, 0), lost=(40, 41), dither_every=45),
+        encoding="utf-8")
+    (folder / "ImageMetaData.csv").write_text(image_metadata_csv(lights, 1), encoding="utf-8")
 
 
 def make_demo_archive(root: Path) -> DemoManifest:
@@ -174,6 +197,7 @@ def make_demo_archive(root: Path) -> DemoManifest:
     (ws / "M 97" / "M97_integration.xisf").write_bytes(
         build_xisf([("OBJECT", "'M 97'", "")], {"Instrument:Camera:Name": "ZWO ASI2600MC Pro"}, data=b"\1" * 128)
     )
+    _logs(root / "logs")
     config = root / "astrohactar-demo.toml"
     config.write_text(DEMO_CONFIG, encoding="utf-8")
     manifest = DemoManifest(root, config, {"SYN-01": syn, "WD-ELEM-3": wd, "MBP-PixInsight": ws})

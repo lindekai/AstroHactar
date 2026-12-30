@@ -99,6 +99,8 @@ truncated_fits = "{n} abgeschnittene FITS-Dateien"
 unreadable = "{n} nicht lesbare Dateien"
 header_changed_copy = "{n} Kopien mit geändertem Header"
 stale_workspace = "{n} Arbeitsbereiche lange unverändert"
+late_flats = "{n} Flats nach 12 Uhr, der Vornacht zugeordnet"
+missing_frames = "{n} Bilder aus N.I.N.A.-Logs fehlen in {nights} Nächten (laut Log gute Qualität)"
 
 [report]
 help = "Berichte aus der Datenbank. Nur Bericht – es wird nichts verändert."
@@ -198,6 +200,7 @@ label_truncated_fits = "Abgeschnittene FITS-Dateien"
 label_unreadable = "Nicht lesbare Dateien"
 label_header_changed_copy = "Kopien mit geändertem Header"
 label_stale_workspace = "Arbeitsbereiche lange unverändert"
+label_late_flats = "Flats nach 12 Uhr – der Vornacht zugeordnet"
 
 [objects]
 col_object = "Objekt"

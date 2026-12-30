@@ -22,6 +22,9 @@ def print_review(summary: ReindexSummary) -> None:
         n = summary.issues.get(code)
         if n:
             lines.append((t(f"review.{code}", n=i18n.num(n)), f"astrohactar report conflicts --code {code}"))
+    if summary.missing:
+        lines.append((t("review.missing_frames", n=i18n.num(summary.missing), nights=i18n.num(summary.missing_nights)),
+                      "astrohactar session list"))
     if lines:
         console.print(t("review.title"))
         for text, command in lines:

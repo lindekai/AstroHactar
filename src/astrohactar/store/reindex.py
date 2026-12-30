@@ -15,17 +15,20 @@ from datetime import datetime, timedelta
 
 from astrohactar.core.config import Config, load_zone
 from astrohactar.core.paths import is_under, rel_key
-from astrohactar.core.terms import Terms
+from astrohactar.core.terms import Terms, norm
 from astrohactar.core.timeutil import parse_utc, utcnow
 from astrohactar.derive.calibration import CalFrame, superseded
 from astrohactar.derive.classify import CERTAIN, FileRec, classify, keep_order
 from astrohactar.derive.header import HeaderValues, header_values
 from astrohactar.derive.issues import Issue, compare
 from astrohactar.derive.pathinfo import PathRules, path_values
+from astrohactar.derive.sessions import DbFrame, Settings, build, load_logs, name_key, parse_local
 from astrohactar.derive.timeinfo import TimeInfo, obs_time, parse_hhmm
+from astrohactar.store.logs import stored_logs
+from astrohactar.store.sessions import write_sessions
 
 FILES_SQL = """
-SELECT f.id, f.source_id, o.name AS source, o.role, f.rel_path, f.rel_path_key, f.size, f.sha256,
+SELECT f.id, f.source_id, o.name AS source, o.role, f.rel_path, f.rel_path_key, f.name, f.size, f.sha256,
        f.data_hash, f.kind, f.in_archive, s.started_utc AS first_seen, m.payload
 FROM files f
 JOIN sources o ON o.id = f.source_id
@@ -52,6 +55,10 @@ class ReindexSummary:
     issues: dict[str, int] = field(default_factory=dict)
     reclaimable: int = 0
     certain: int = 0
+    nights: int = 0
+    sessions: int = 0
+    missing: int = 0
+    missing_nights: int = 0
 
 
 def _sync_sources(conn: sqlite3.Connection, config: Config) -> None:
@@ -130,6 +137,9 @@ def reindex(conn: sqlite3.Connection, config: Config, now: Callable[[], datetime
     masters: list[CalFrame] = []
     singles: list[CalFrame] = []
     ids: dict[tuple[int, str], int] = {}
+    rejected_dirs = {norm(w) for w in config.rejected_dirs}
+    db_frames: list[DbFrame] = []
+    where: dict[int, tuple[int, str]] = {}
 
     with conn:
         _sync_sources(conn, config)
@@ -146,6 +156,14 @@ def reindex(conn: sqlite3.Connection, config: Config, now: Callable[[], datetime
                 frames.append(_frame_row(row["id"], h, ti))
                 if h.image_type in ("dark", "bias") and p.stage in ("master", "raw"):
                     (masters if p.stage == "master" else singles).append(_cal_frame(row["id"], h))
+            image_type = (h.image_type if h else None) or p.image_type
+            if image_type in ("light", "flat") and p.stage == "raw" and h:
+                folders = row["rel_path"].split("/")[:-1]
+                db_frames.append(DbFrame(
+                    row["id"], row["data_hash"] or row["sha256"] or str(row["id"]), row["name"], parse_local(ti.local),
+                    image_type, h.exposure, h.object or p.object, p.filter or h.filter_value, h.camera,
+                    bool(row["in_archive"]), any(norm(part) in rejected_dirs for part in folders)))
+                where[row["id"]] = (row["source_id"], row["rel_path"])
             for issue in compare(h, p, ti.local, ti.ambiguous):
                 issues.append((row["source_id"], row["id"], row["rel_path"], issue))
             recs.append(FileRec(row["id"], row["source_id"], row["source"], row["role"], row["rel_path"],
@@ -160,6 +178,20 @@ def reindex(conn: sqlite3.Connection, config: Config, now: Callable[[], datetime
         issues.extend(_stale_workspaces(conn, config, now()))
         classes = classify(recs, config.keep_prefer_not, superseded(singles, masters))
 
+        accepted: dict[str, set[str]] = defaultdict(set)
+        for r in conn.execute("SELECT night, name FROM accepted_missing"):
+            accepted[r["night"]].add(name_key(r["name"]) if r["name"] else "")
+        settings = Settings(starts, timedelta(minutes=config.session_gap_minutes), config.weak,
+                            object_key=lambda o: (found.key if (found := terms.object(o)) else None),
+                            filter_key=lambda f: (terms.filter(f) or f) if f else None)
+        result = build(load_logs(stored_logs(conn)), db_frames, settings, accepted)
+        moved = result.late_flat_files
+        old_night = {f[0]: f[21] for f in frames if f[0] in moved}
+        frames = [(*f[:21], moved[f[0]]) if f[0] in moved else f for f in frames]
+        for file_id, night in moved.items():
+            source_id, rel_path = where[file_id]
+            issues.append((source_id, file_id, rel_path, Issue("late_flats", "night", old_night.get(file_id), night)))
+
         for table in ("file_class", "issues", "path_info", "frames"):
             conn.execute(f"DELETE FROM {table}")
         conn.executemany(f"INSERT INTO frames VALUES ({','.join('?' * 22)})", frames)
@@ -171,10 +203,15 @@ def reindex(conn: sqlite3.Connection, config: Config, now: Callable[[], datetime
         )
         conn.executemany("INSERT INTO file_class VALUES (?, ?, ?, ?)",
                          [(fid, c.group, c.category, c.ref) for fid, c in classes.items()])
+        write_sessions(conn, result, zone)
 
     sizes = {r.id: r.size for r in recs}
     summary.frames = len(frames)
     summary.issues = dict(Counter(issue.code for *_, issue in issues))
     summary.reclaimable = sum(sizes[f] for f, c in classes.items() if c.group == "reclaimable")
     summary.certain = sum(sizes[f] for f, c in classes.items() if c.category in CERTAIN)
+    summary.nights = len(result.nights)
+    summary.sessions = len(result.sessions)
+    summary.missing = sum(e.status == "missing" for e in result.images)
+    summary.missing_nights = len({e.night for e in result.images if e.status == "missing"})
     return summary

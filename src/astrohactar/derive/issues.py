@@ -17,6 +17,7 @@ CODES = (
     "unreadable",
     "header_changed_copy",
     "stale_workspace",
+    "late_flats",
 )
 
 

@@ -28,6 +28,7 @@ def demo_db(tmp_path_factory):
     from astrohactar.scanner.run import ScanOptions, scan_source
     from astrohactar.store.db import connect
     from astrohactar.store.importer import import_scan
+    from astrohactar.store.logs import import_log_dirs
 
     manifest = make_demo_archive(tmp_path_factory.mktemp("demo") / "d")
     config = load_config(manifest.config_path)
@@ -35,5 +36,6 @@ def demo_db(tmp_path_factory):
     for src in config.sources:
         options = ScanOptions(exclude=config.exclude, use_exiftool=False)
         import_scan(conn, scan_source(src.name, src.kind, src.path, config.scan_dir, options).path, config)
+    import_log_dirs(conn, config.log_dirs)
     yield manifest, config, conn
     conn.close()
