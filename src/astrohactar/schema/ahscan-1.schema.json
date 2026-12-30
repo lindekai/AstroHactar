@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/lindekai/AstroHactar/blob/main/src/astrohactar/schema/ahscan-1.schema.json",
+  "title": "AstroHactar scan file record, format version 1",
+  "description": "One JSON object per line of a gzip-compressed .ahscan file. See docs/ahscan-format.md.",
+  "oneOf": [
+    { "$ref": "#/$defs/header" },
+    { "$ref": "#/$defs/file" },
+    { "$ref": "#/$defs/error" },
+    { "$ref": "#/$defs/log" },
+    { "$ref": "#/$defs/footer" }
+  ],
+  "$defs": {
+    "utc": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$" },
+    "header": {
+      "type": "object",
+      "required": ["type", "format", "version", "scan_id", "scanner", "source", "mode", "started_utc"],
+      "properties": {
+        "type": { "const": "header" },
+        "format": { "const": "ahscan" },
+        "version": { "const": 1 },
+        "scan_id": { "type": "string", "minLength": 8 },
+        "scanner": { "type": "string" },
+        "source": {
+          "type": "object",
+          "required": ["name", "kind"],
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "kind": { "enum": ["nas", "local", "external"] }
+          }
+        },
+        "device": { "type": "string" },
+        "os": { "type": "string" },
+        "mode": { "enum": ["quick", "full"] },
+        "started_utc": { "$ref": "#/$defs/utc" },
+        "volume_total": { "type": ["integer", "null"] },
+        "volume_free": { "type": ["integer", "null"] }
+      }
+    },
+    "file": {
+      "type": "object",
+      "required": ["type", "path", "size", "mtime", "mtime_ns", "sha256", "hashed_utc", "kind"],
+      "properties": {
+        "type": { "const": "file" },
+        "path": { "type": "string", "minLength": 1 },
+        "size": { "type": "integer", "minimum": 0 },
+        "mtime": { "$ref": "#/$defs/utc" },
+        "mtime_ns": { "type": "integer" },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "hashed_utc": { "$ref": "#/$defs/utc" },
+        "data_hash": { "type": ["string", "null"], "pattern": "^sha256:[0-9a-f]{64}$" },
+        "kind": { "enum": ["fits", "raw", "xisf", "image", "other"] },
+        "meta": { "type": ["object", "null"] },
+        "preview": { "type": ["string", "null"] }
+      }
+    },
+    "error": {
+      "type": "object",
+      "required": ["type", "path", "stage", "message"],
+      "properties": {
+        "type": { "const": "error" },
+        "path": { "type": "string", "minLength": 1 },
+        "stage": { "enum": ["stat", "read", "hash", "header"] },
+        "message": { "type": "string" }
+      }
+    },
+    "log": {
+      "type": "object",
+      "required": ["type", "path", "parser", "records"],
+      "properties": {
+        "type": { "const": "log" },
+        "path": { "type": "string", "minLength": 1 },
+        "parser": { "enum": ["nina_meta", "nina_log", "nina_af", "phd2"] },
+        "records": { "type": "array" }
+      }
+    },
+    "footer": {
+      "type": "object",
+      "required": ["type", "files", "errors", "finished_utc"],
+      "properties": {
+        "type": { "const": "footer" },
+        "files": { "type": "integer", "minimum": 0 },
+        "errors": { "type": "integer", "minimum": 0 },
+        "finished_utc": { "$ref": "#/$defs/utc" }
+      }
+    }
+  }
+}
