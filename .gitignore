@@ -38,3 +38,6 @@ htmlcov/
 Thumbs.db
 .idea/
 .vscode/
+
+# Real sample data from the user (private: paths, coordinates)
+SampleSessionData/
