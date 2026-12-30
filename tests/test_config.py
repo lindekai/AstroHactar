@@ -32,6 +32,13 @@ def test_relative_paths_resolve_against_config_folder(tmp_path):
     assert cfg.scan_dir == tmp_path / "db" / "scans"
 
 
+def test_relative_config_path_gives_absolute_paths(tmp_path, monkeypatch):
+    (tmp_path / "c.toml").write_text('[[sources]]\nname = "A"\nkind = "local"\npath = "data"\n', encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    cfg = load_config(Path("c.toml"))
+    assert cfg.sources[0].path.is_absolute() and cfg.database.is_absolute()
+
+
 def test_archive_role_and_roots():
     cfg = parse_config(
         {

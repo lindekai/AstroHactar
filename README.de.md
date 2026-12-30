@@ -12,4 +12,18 @@ Der Scan liest nur. Jede Änderung läuft über eine Plan-Datei, die du vorher p
 
 Läuft unter Windows, macOS und Linux sowie im Docker-Container (z. B. Synology).
 
+## Ausprobieren (Entwicklungsstand)
+
+```bash
+pipx install git+https://github.com/lindekai/AstroHactar
+astrohactar demo ~/astrohactar-demo
+cd ~/astrohactar-demo
+astrohactar --config astrohactar-demo.toml scan SYN-01
+astrohactar --config astrohactar-demo.toml scan WD-ELEM-3
+astrohactar --config astrohactar-demo.toml import scans/*.ahscan
+astrohactar --config astrohactar-demo.toml sources list
+```
+
+Das Demo-Archiv ist künstlich: ein paar kleine FITS-Dateien mit Kopien, einem falschen Filter im Header, einer defekten Datei und Canon-ähnlichen RAWs. Das Format der Scan-Datei steht in [docs/ahscan-format.md](docs/ahscan-format.md) (englisch).
+
 Lizenz: [MIT](LICENSE)

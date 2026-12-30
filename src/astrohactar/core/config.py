@@ -106,7 +106,7 @@ def _req(table: dict, key: str, section: str) -> object:
 
 
 def parse_config(data: dict, path: Path | None = None) -> Config:
-    base = path.parent if path else Path.cwd()
+    base = path.parent.resolve() if path else Path.cwd()
     general = data.get("general", {})
     cfg = Config(path=path, raw=data)
     cfg.language = str(general.get("language", "auto"))
