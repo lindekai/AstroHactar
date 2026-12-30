@@ -163,6 +163,6 @@ def make_demo_archive(root: Path) -> DemoManifest:
         )
     manifest.truncated = [
         "SYN-01:N.I.N.A/M 51/2025-03-05/LIGHT/UV-IR/M51_0005.fit",
-        "WD-ELEM-3:Archiv/M51/M51_0005.fit",
+        "WD-ELEM-3:Archiv/M51/2025-03-05/LIGHT/UV-IR/M51_0005.fit",
     ]
     return manifest
