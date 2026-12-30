@@ -89,6 +89,12 @@ def local_time(iso_utc: str) -> str:
     return dt.strftime("%d.%m.%Y %H:%M" if _lang == "de" else "%Y-%m-%d %H:%M")
 
 
+def day(iso_date: str) -> str:
+    """'2026-01-21' -> '21.01.2026' (de) or '2026-01-21' (en)."""
+    y, m, d = iso_date[:10].split("-")
+    return f"{d}.{m}.{y}" if _lang == "de" else iso_date[:10]
+
+
 def size(n: float) -> str:
     """Decimal units: 1 GB = 10^9 bytes."""
     units = ("B", "KB", "MB", "GB", "TB", "PB")

@@ -16,7 +16,8 @@ from astrohactar.core.config import ConfigError, default_config_path, load_confi
 from astrohactar.core.i18n import t
 
 # Every module has register(app). Later tasks extend this tuple.
-COMMANDS = ("cmd_config", "cmd_demo", "cmd_scan", "cmd_import", "cmd_reindex", "cmd_report", "cmd_sources", "cmd_logs")
+COMMANDS = ("cmd_config", "cmd_demo", "cmd_scan", "cmd_import", "cmd_reindex", "cmd_report", "cmd_sources",
+            "cmd_logs", "cmd_session")
 
 
 def _print_version(value: bool) -> None:
