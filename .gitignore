@@ -1,0 +1,40 @@
+# --- private data: never commit (paths, FITS headers may contain site coordinates)
+*.sqlite
+*.sqlite-*
+*.db
+*.ahscan
+*.ahscan.state
+*.plan.toml
+*.actions.jsonl
+config.toml
+!config.example.toml
+plans/
+logs/
+out/
+catalog*.html
+equipment.toml
+!src/**/equipment.toml
+
+# local design mockups (contain real folder names of the author's archive)
+mockups/
+
+# --- Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- OS / editors
+.DS_Store
+._*
+Thumbs.db
+.idea/
+.vscode/
