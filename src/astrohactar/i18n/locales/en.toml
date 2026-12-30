@@ -81,3 +81,20 @@ dir_help = "Target folder (empty or not yet existing)."
 created = "Demo archive created in {path}: {files} files on {sources} sources."
 not_empty = "The folder {path} is not empty. Nothing was changed."
 next_step = "Try it: astrohactar --config {config} scan SYN-01"
+
+[reindex]
+help = "Recompute derived values (object, filter, night, copies) from the database."
+done = "Derived values: {files} files, {frames} of them with header data."
+
+[review]
+title = "To review"
+reclaimable = "{size} reclaimable, of which {certain} exact copies"
+filter_mismatch = "{n} filter conflicts between header and folder"
+object_mismatch = "{n} object conflicts between header and folder"
+image_type_mismatch = "{n} image type conflicts between header and folder"
+missing_object = "{n} lights without a recognisable object"
+ambiguous_time = "{n} ambiguous times (clock change)"
+truncated_fits = "{n} truncated FITS files"
+unreadable = "{n} unreadable files"
+header_changed_copy = "{n} copies with a changed header"
+stale_workspace = "{n} workspaces unchanged for a long time"

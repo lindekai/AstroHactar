@@ -69,7 +69,41 @@ CREATE TABLE scan_errors (
 );
 """
 
-MIGRATIONS = [SCHEMA_V1]
+SCHEMA_V2 = """
+CREATE TABLE frames (
+    file_id INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
+    h_object TEXT, h_object_raw TEXT, h_object_suffix TEXT, h_filter TEXT, h_filter_raw TEXT,
+    h_image_type TEXT, h_master INTEGER NOT NULL DEFAULT 0,
+    h_exposure REAL, h_gain REAL, h_offset REAL, h_iso REAL, h_ccd_temp REAL, h_set_temp REAL,
+    h_binning TEXT, h_camera TEXT, h_telescope TEXT, h_focal_length REAL,
+    obs_utc TEXT, obs_local TEXT, obs_time_source TEXT, night TEXT
+);
+CREATE INDEX frames_night ON frames(night);
+CREATE TABLE path_info (
+    file_id INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
+    p_object TEXT, p_object_suffix TEXT, p_date TEXT, p_image_type TEXT, p_filter TEXT, p_stage TEXT,
+    p_pattern INTEGER
+);
+CREATE TABLE issues (
+    id INTEGER PRIMARY KEY,
+    source_id INTEGER NOT NULL REFERENCES sources(id),
+    file_id INTEGER REFERENCES files(id) ON DELETE CASCADE,
+    rel_path TEXT,
+    code TEXT NOT NULL,
+    field TEXT,
+    header_value TEXT,
+    path_value TEXT
+);
+CREATE INDEX issues_code ON issues(code);
+CREATE TABLE file_class (
+    file_id INTEGER PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
+    storage_group TEXT NOT NULL,
+    category TEXT,
+    ref_file_id INTEGER REFERENCES files(id)
+);
+"""
+
+MIGRATIONS = [SCHEMA_V1, SCHEMA_V2]
 
 
 def schema_version(conn: sqlite3.Connection) -> int:

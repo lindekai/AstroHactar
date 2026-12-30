@@ -87,3 +87,21 @@ def local_time(iso_utc: str) -> str:
     """'2026-12-29T19:02:11Z' -> local time, e.g. '29.12.2026 20:02' (de) or '2026-12-29 20:02' (en)."""
     dt = datetime.strptime(iso_utc, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).astimezone()
     return dt.strftime("%d.%m.%Y %H:%M" if _lang == "de" else "%Y-%m-%d %H:%M")
+
+
+def size(n: float) -> str:
+    """Decimal units: 1 GB = 10^9 bytes."""
+    units = ("B", "KB", "MB", "GB", "TB", "PB")
+    value, index = float(n), 0
+    while value >= 1000 and index < len(units) - 1:
+        value /= 1000
+        index += 1
+    if index == 0:
+        return f"{int(value)} B"
+    decimals = 2 if value < 10 else 1 if value < 100 else 0
+    return f"{num(value, decimals)} {units[index]}"
+
+
+def hours(seconds: float) -> str:
+    minutes = round(seconds / 60)
+    return f"{minutes // 60} h {minutes % 60:02d} m"

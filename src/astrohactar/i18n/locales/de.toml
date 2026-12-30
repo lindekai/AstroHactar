@@ -81,3 +81,20 @@ dir_help = "Zielordner (leer oder noch nicht vorhanden)."
 created = "Demo-Archiv angelegt in {path}: {files} Dateien auf {sources} Quellen."
 not_empty = "Der Ordner {path} ist nicht leer. Es wurde nichts geändert."
 next_step = "Ausprobieren: astrohactar --config {config} scan SYN-01"
+
+[reindex]
+help = "Abgeleitete Werte (Objekt, Filter, Nacht, Kopien) aus der Datenbank neu berechnen."
+done = "Abgeleitet: {files} Dateien, davon {frames} mit Header-Daten."
+
+[review]
+title = "Zur Prüfung"
+reclaimable = "{size} einsparbar, davon {certain} exakte Kopien"
+filter_mismatch = "{n} Filter-Widersprüche zwischen Header und Ordner"
+object_mismatch = "{n} Objekt-Widersprüche zwischen Header und Ordner"
+image_type_mismatch = "{n} Bildtyp-Widersprüche zwischen Header und Ordner"
+missing_object = "{n} Lights ohne erkennbares Objekt"
+ambiguous_time = "{n} mehrdeutige Uhrzeiten (Zeitumstellung)"
+truncated_fits = "{n} abgeschnittene FITS-Dateien"
+unreadable = "{n} nicht lesbare Dateien"
+header_changed_copy = "{n} Kopien mit geändertem Header"
+stale_workspace = "{n} Arbeitsbereiche lange unverändert"
