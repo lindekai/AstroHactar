@@ -90,6 +90,6 @@ Python ≥ 3.11, `astropy`, `typer` + `rich`, SQLite (WAL), `exifread` für Cano
 
 ## Stand
 
-Spezifikation freigegeben am 30.12.2026. Die Umsetzung folgt dem Plan unter `docs/superpowers/plans/`.
+Spezifikation freigegeben am 30.12.2026. Die Umsetzung folgt den Plänen unter `docs/superpowers/plans/`. Fertig: Plan 1 (Scanner, Import) und Plan 2 (Ableitungen, Archivlogik, Berichte). Nächster: Plan 3 (Sessions mit NINA- und PHD2-Daten).
 
 Offen: Zielstruktur und Namensschema (0.2).

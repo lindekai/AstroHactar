@@ -95,6 +95,7 @@ TOML, Ort nach Plattform (`platformdirs`), mit `--config` überschreibbar.
 [general]
 language = "auto"                 # auto | en | de
 database = "~/AstroHactar/archive.sqlite"
+timezone = "auto"                 # Zeitzone des Standorts, z. B. "Europe/Berlin"; auto = Systemeinstellung
 night_starts_at = "12:00"         # vor 12 Uhr Ortszeit = vorherige Nacht
 session_gap_minutes = 90          # ohne NINA-Log: größere Lücke = neue Session
 
@@ -120,6 +121,9 @@ exclude = ["@eaDir", "#recycle", "#snapshot", ".DS_Store", "._*", ".astrohactar-
 [[cameras]]
 match = "Canon EOS 600D"
 timezone = "Europe/Berlin"        # Kamerauhr = Ortszeit mit Sommerzeit
+
+[image_types]                     # ergänzt die Bildtyp-Wörter (DE/EN)
+dark = ["Dunkel"]
 
 [filters]                         # ergänzt die Standardliste
 "UV-IR" = ["UVIR", "UV/IR", "L"]
@@ -195,11 +199,11 @@ Abgeleitet, von `reindex` neu berechnet:
 
 - `frames`: Spalten `h_*` aus dem Header, Aufnahmezeit UTC und lokal mit `obs_time_source`, dazu `night`
 - `path_info`: Spalten `p_*` aus dem Pfad plus `p_stage` (raw | master | intermediate | processed)
-- `issues`: code, field, header_value, path_value
+- `issues`: source_id, file_id (leer bei nicht lesbaren Dateien und Arbeitsbereichen), rel_path, code, field, header_value, path_value
 - `nights`, `sessions` (night, site_id, setup_id, start/end_utc, origin nina_log | gap), `session_targets`, `log_files` (sha256, parser, Zeitraum)
 - `frame_metrics`, `session_events`, `autofocus_runs`
 - `previews`
-- `dup_groups`
+- `file_class`: storage_group (archive | reclaimable | not_archived | workspace), category, ref_file_id (die behaltene Archivdatei)
 
 Nutzerentscheidungen, von `reindex` nie verändert:
 
@@ -256,6 +260,8 @@ Jede Datei gehört zu genau einer Gruppe:
 
 - **Mehrere Kopien außerhalb des Archivs ohne Archivkopie** gelten zusammen als „noch nicht im Archiv“. Sie werden erst einsparbar, wenn `plan archive` eine davon einsortiert hat und ein neuer Scan das bestätigt.
 - **Schwache Frames** werden nur angezeigt und nicht ins Einsparpotenzial gezählt.
+- **Die Gruppe „einsparbar“** enthält alle Kategorien, auch Zwischenstände und Einzel-Darks/Bias im Archiv.
+- **Objektbericht:** Gezählt werden Lights der Stufe raw, jede Aufnahme einmal (gleicher Bilddaten-Hash). Canon-RAWs ohne Bildtyp zählen nicht als Lights.
 - **Frische:** Jede Quelle zeigt das Datum ihres letzten vollständigen Scans. Einsparbar heißt „sicher“ nur, wenn der Archiv-Scan frisch ist; sonst „Archiv-Scan veraltet“.
 - **Arbeitsbereiche** ohne Änderung seit `stale_after_days` ergeben `stale_workspace`, als Hinweis, nicht als Plan.
 

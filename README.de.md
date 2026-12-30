@@ -20,10 +20,16 @@ astrohactar demo ~/astrohactar-demo
 cd ~/astrohactar-demo
 astrohactar --config astrohactar-demo.toml scan SYN-01
 astrohactar --config astrohactar-demo.toml scan WD-ELEM-3
+astrohactar --config astrohactar-demo.toml scan MBP-PixInsight
 astrohactar --config astrohactar-demo.toml import scans/*.ahscan
 astrohactar --config astrohactar-demo.toml sources list
+astrohactar --config astrohactar-demo.toml report storage
+astrohactar --config astrohactar-demo.toml report duplicates --by folder
+astrohactar --config astrohactar-demo.toml report conflicts
+astrohactar --config astrohactar-demo.toml report objects
+astrohactar --config astrohactar-demo.toml report calibration
 ```
 
-Das Demo-Archiv ist künstlich: ein paar kleine FITS-Dateien mit Kopien, einem falschen Filter im Header, einer defekten Datei und Canon-ähnlichen RAWs. Das Format der Scan-Datei steht in [docs/ahscan-format.md](docs/ahscan-format.md) (englisch).
+Das Demo-Archiv ist künstlich: ein paar kleine FITS-Dateien mit Kopien, einem falschen Filter im Header, einer defekten Datei, Canon-ähnlichen RAWs (eines in der doppelten Stunde der Zeitumstellung) und einem Arbeitsbereich. Das Format der Scan-Datei steht in [docs/ahscan-format.md](docs/ahscan-format.md) (englisch).
 
 Lizenz: [MIT](LICENSE)
